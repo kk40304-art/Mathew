@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chinese Flashcard Game | Country Edition</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", system-ui, sans-serif;
+      min-height: 100vh;
+      color: #3b2a1a;
+      background:
+        linear-gradient(to bottom, rgba(116, 190, 255, .85), rgba(255, 244, 195, .65) 48%, rgba(103, 159, 81, .75)),
+        radial-gradient(circle at 10% 20%, #fff8 0 3%, transparent 4%),
+        radial-gradient(circle at 30% 12%, #fff7 0 2.5%, transparent 3.5%),
+        radial-gradient(circle at 75% 18%, #fff7 0 3%, transparent 4%),
+        linear-gradient(135deg, #87ceeb, #fff2b6 55%, #73a857);
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: auto 0 0 0;
+      height: 33vh;
+      background:
+        repeating-linear-gradient(90deg, rgba(80, 120, 54, .28) 0 3px, transparent 3px 72px),
+        linear-gradient(to top, #6aa84f, #93c47d);
+      clip-path: polygon(0 22%, 15% 12%, 30% 23%, 46% 10%, 63% 25%, 80% 9%, 100% 20%, 100% 100%, 0 100%);
+      z-index: -2;
+    }
+
+    body::after {
+      content: "🚜      🐄        🌽       🐎        🌾";
+      position: fixed;
+      bottom: 2.2rem;
+      left: 0;
+      width: 100%;
+      font-size: clamp(28px, 5vw, 62px);
+      letter-spacing: clamp(8px, 3vw, 40px);
+      opacity: .42;
+      text-align: center;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .screen { display: none; min-height: 100vh; padding: 24px; }
+    .screen.active { display: grid; place-items: center; }
+
+    .start-card, .game-card, .end-card {
+      width: min(980px, 96vw);
+      background: rgba(255, 250, 235, .94);
+      border: 4px solid #70451f;
+      border-radius: 28px;
+      box-shadow: 0 18px 40px rgba(50, 30, 10, .25);
+      padding: clamp(18px, 4vw, 42px);
+      backdrop-filter: blur(4px);
+    }
+
+    h1, h2 { margin: 0 0 12px; text-align: center; }
+    h1 { font-size: clamp(34px, 6vw, 66px); }
+    h2 { font-size: clamp(26px, 4vw, 42px); }
+    .subtitle { text-align: center; font-size: 20px; line-height: 1.6; margin: 14px auto 28px; max-width: 780px; }
+
+    .btn {
+      border: 0;
+      border-radius: 18px;
+      background: linear-gradient(#ffe6a3, #f5bd52);
+      border-bottom: 5px solid #a06a21;
+      color: #3b2a1a;
+      font-size: 22px;
+      font-weight: 900;
+      padding: 16px 26px;
+      cursor: pointer;
+      transition: transform .12s ease, filter .12s ease;
+      min-height: 58px;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.03); }
+    .btn:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .center { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+      font-weight: 900;
+      font-size: 18px;
+    }
+    .pill {
+      background: #fff7dc;
+      border: 2px solid #9b6b37;
+      border-radius: 999px;
+      padding: 10px 16px;
+      box-shadow: inset 0 -2px rgba(0,0,0,.08);
+    }
+
+    .flashcard {
+      background: #fffdf7;
+      border: 4px solid #5f3d21;
+      border-radius: 24px;
+      min-height: 245px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      margin: 14px auto 18px;
+      padding: 26px;
+      box-shadow: inset 0 -5px 0 rgba(0,0,0,.06);
+    }
+    .hanzi { font-size: clamp(60px, 14vw, 124px); line-height: 1.05; font-weight: 900; }
+    .pinyin { font-size: clamp(28px, 5vw, 46px); color: #6b6258; margin-top: 10px; }
+
+    .options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .option {
+      background: #fff7dc;
+      border: 4px solid #9b6b37;
+      border-radius: 18px;
+      padding: 18px;
+      font-size: clamp(18px, 3.5vw, 26px);
+      font-weight: 900;
+      cursor: pointer;
+      min-height: 72px;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    .option:hover { transform: translateY(-2px); }
+    .option.correct { border-color: #2e9d43; background: #dbffd9; }
+    .option.wrong { border-color: #c62828; background: #ffe0dd; }
+    .option:disabled { cursor: default; }
+
+    .feedback {
+      min-height: 56px;
+      margin-top: 16px;
+      text-align: center;
+      font-size: clamp(20px, 4vw, 30px);
+      font-weight: 900;
+    }
+    .feedback.good { color: #1f8f38; }
+    .feedback.bad { color: #b11818; }
+
+    .stage-banner {
+      text-align: center;
+      font-weight: 900;
+      font-size: 20px;
+      margin: 4px 0 16px;
+      color: #70451f;
+    }
+
+    .sentence-area { margin-top: 10px; }
+    .prompt-box {
+      background: #fffdf7;
+      border: 3px dashed #8a5d2d;
+      border-radius: 20px;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .prompt-english {
+      font-size: clamp(26px, 5vw, 42px);
+      font-weight: 900;
+      line-height: 1.25;
+      color: #3b2a1a;
+    }
+
+    .drop-zone, .word-bank {
+      min-height: 82px;
+      border-radius: 20px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .drop-zone {
+      background: rgba(255,255,255,.72);
+      border: 4px dashed #9b6b37;
+      margin-bottom: 16px;
+    }
+    .word-bank {
+      background: rgba(255, 235, 169, .68);
+      border: 3px solid #bc8438;
+      justify-content: center;
+    }
+    .tile {
+      user-select: none;
+      touch-action: none;
+      background: #fff7dc;
+      border: 3px solid #70451f;
+      border-bottom-width: 6px;
+      border-radius: 15px;
+      padding: 10px 16px;
+      min-width: 74px;
+      text-align: center;
+      font-weight: 900;
+      cursor: grab;
+      box-shadow: 0 5px 10px rgba(60, 35, 12, .18);
+      position: relative;
+      z-index: 1;
+    }
+    .tile-hanzi {
+      font-size: clamp(22px, 4vw, 32px);
+      line-height: 1.1;
+    }
+    .tile-pinyin {
+      font-size: clamp(13px, 2.3vw, 18px);
+      color: #6b6258;
+      margin-top: 4px;
+      line-height: 1.1;
+    }
+    .tile.dragging {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: .92;
+      transform: scale(1.06);
+      cursor: grabbing;
+    }
+    .tile.placeholder { opacity: .25; }
+    .drop-zone.correct { border-color: #2e9d43; background: #dbffd9; }
+    .drop-zone.wrong { border-color: #c62828; background: #ffe0dd; }
+
+    .answer-line {
+      margin-top: 10px;
+      padding: 12px;
+      border-radius: 16px;
+      background: #dbffd9;
+      border: 3px solid #2e9d43;
+      font-weight: 900;
+      display: none;
+      text-align: center;
+    }
+    .answer-hanzi { font-size: clamp(24px, 5vw, 38px); line-height: 1.2; }
+    .answer-pinyin { font-size: clamp(16px, 3vw, 24px); color: #4b6b48; margin-top: 6px; }
+
+    @media (max-width: 680px) {
+      .screen { padding: 12px; }
+      .options { grid-template-columns: 1fr; }
+      .flashcard { min-height: 210px; }
+      .topbar { font-size: 15px; }
+      .tile { padding: 9px 12px; min-width: 62px; }
+    }
+  </style>
+</head>
+<body>
+  <section id="startScreen" class="screen active">
+    <div class="start-card">
+      <h1>Chinese Flashcard Game</h1>
+      <div class="subtitle">
+        Country Edition 🌽<br>
+        Stage 1: choose the English meaning.<br>
+        Stage 2: build Chinese sentences like Duolingo blocks.
+      </div>
+      <div class="center"><button class="btn" id="startBtn">Start Game</button></div>
+    </div>
+  </section>
+
+  <section id="gameScreen" class="screen">
+    <div class="game-card">
+      <div class="topbar">
+        <div class="pill" id="stagePill">Stage 1: Vocabulary</div>
+        <div class="pill">Question: <span id="progressText">1/1</span></div>
+        <div class="pill">Score: <span id="scoreText">0</span>/100</div>
+      </div>
+
+      <div id="vocabMode">
+        <div class="stage-banner">Read the card. Choose the correct meaning.</div>
+        <div class="flashcard">
+          <div>
+            <div class="hanzi" id="hanziText">朋友</div>
+            <div class="pinyin" id="pinyinText">péngyǒu</div>
+          </div>
+        </div>
+        <div class="options" id="optionsBox"></div>
+      </div>
+
+      <div id="sentenceMode" style="display:none;">
+        <div class="stage-banner">Drag or tap the blocks to build the sentence.</div>
+        <div class="sentence-area">
+          <div class="prompt-box">
+            <div class="prompt-english" id="sentencePromptEnglish">How many people are in your class?</div>
+          </div>
+          <div class="drop-zone" id="dropZone"></div>
+          <div class="word-bank" id="wordBank"></div>
+          <div class="answer-line" id="answerLine"></div>
+          <div class="center" style="margin-top:16px;">
+            <button class="btn" id="checkSentenceBtn">Check</button>
+            <button class="btn" id="clearSentenceBtn">Clear</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="feedback" id="feedback"></div>
+      <div class="center"><button class="btn" id="nextBtn" style="display:none;">Next</button></div>
+    </div>
+  </section>
+
+  <section id="endScreen" class="screen">
+    <div class="end-card">
+      <h2>Game Complete!</h2>
+      <div class="subtitle" id="finalMessage"></div>
+      <div class="center"><button class="btn" id="restartBtn">Play Again</button></div>
+    </div>
+  </section>
+
+  <script>
+    const vocab = [
+      {h:'叫', p:'jiào', e:'be called'}, {h:'名字', p:'míngzi', e:'name'}, {h:'什麼', p:'shénme', e:'what'},
+      {h:'誰', p:'shéi', e:'who'}, {h:'朋友', p:'péngyǒu', e:'friend'}, {h:'學生', p:'xuéshēng', e:'student'},
+      {h:'老師', p:'lǎoshī', e:'teacher'}, {h:'同學', p:'tóngxué', e:'classmate'}, {h:'高興', p:'gāoxìng', e:'happy'},
+      {h:'認識', p:'rènshi', e:'to know / meet'}, {h:'你好', p:'nǐ hǎo', e:'hello'}, {h:'對不起', p:'duìbuqǐ', e:'sorry'},
+      {h:'很', p:'hěn', e:'very'}, {h:'也', p:'yě', e:'also'}, {h:'呢', p:'ne', e:'and you?'},
+      {h:'這', p:'zhè', e:'this'}, {h:'那', p:'nà', e:'that'}, {h:'個', p:'gè', e:'measure word'},
+      {h:'狗', p:'gǒu', e:'dog'}, {h:'魚', p:'yú', e:'fish'}, {h:'貓', p:'māo', e:'cat'}, {h:'鳥', p:'niǎo', e:'bird'},
+      {h:'兔子', p:'tùzi', e:'rabbit'}, {h:'手機', p:'shǒujī', e:'cell phone'}, {h:'書', p:'shū', e:'book'},
+      {h:'吃飯', p:'chīfàn', e:'eat'}, {h:'媽媽', p:'māma', e:'mom'}, {h:'外國人', p:'wàiguórén', e:'foreigner'},
+      {h:'工程師', p:'gōngchéngshī', e:'engineer'}, {h:'教練', p:'jiàoliàn', e:'coach'},
+      {h:'早安', p:'zǎo’ān', e:'good morning'}, {h:'今天', p:'jīntiān', e:'today'}, {h:'謝謝', p:'xièxie', e:'thanks'},
+      {h:'要', p:'yào', e:'want'}, {h:'去', p:'qù', e:'go'}, {h:'學', p:'xué', e:'learn'}, {h:'中文', p:'Zhōngwén', e:'Chinese'},
+      {h:'上課', p:'shàngkè', e:'attend class'}, {h:'班', p:'bān', e:'class'}, {h:'幾', p:'jǐ', e:'how many'},
+      {h:'一起', p:'yìqǐ', e:'together'}, {h:'走吧', p:'zǒu ba', e:'let’s go'}, {h:'男生', p:'nánshēng', e:'boy'},
+      {h:'女生', p:'nǚshēng', e:'girl'}, {h:'不要', p:'bú yào', e:'do not want'}, {h:'水', p:'shuǐ', e:'water'},
+      {h:'麵包', p:'miànbāo', e:'bread'}, {h:'嬰兒', p:'yīng’ér', e:'baby'}, {h:'坦克', p:'tǎnkè', e:'tank'},
+      {h:'包子', p:'bāozi', e:'bun'}, {h:'睡覺', p:'shuìjiào', e:'sleep'}, {h:'派對', p:'pàiduì', e:'party'},
+      {h:'教室', p:'jiàoshì', e:'classroom'}, {h:'熊', p:'xióng', e:'bear'}, {h:'蛇', p:'shé', e:'snake'},
+      {h:'烏龜', p:'wūguī', e:'turtle'}, {h:'老虎', p:'lǎohǔ', e:'tiger'},
+      {h:'爸爸', p:'bàba', e:'dad'}, {h:'哥哥', p:'gēge', e:'older brother'}, {h:'姐姐', p:'jiějie', e:'older sister'},
+      {h:'弟弟', p:'dìdi', e:'younger brother'}, {h:'妹妹', p:'mèimei', e:'younger sister'}, {h:'爺爺', p:'yéye', e:'grandpa'},
+      {h:'奶奶', p:'nǎinai', e:'grandma'}, {h:'家', p:'jiā', e:'home'}, {h:'歲', p:'suì', e:'years old'},
+      {h:'老', p:'lǎo', e:'old'}, {h:'可愛', p:'kě’ài', e:'cute'}, {h:'喜歡', p:'xǐhuān', e:'like'},
+      {h:'還有', p:'hái yǒu', e:'and also'}, {h:'牛肉麵', p:'niúròumiàn', e:'beef noodles'}, {h:'咖哩飯', p:'gālífàn', e:'curry rice'},
+      {h:'廚房', p:'chúfáng', e:'kitchen'}, {h:'公司', p:'gōngsī', e:'company'}, {h:'學校', p:'xuéxiào', e:'school'},
+      {h:'辦公室', p:'bàngōngshì', e:'office'}, {h:'鴨子', p:'yāzi', e:'duck'}, {h:'豬', p:'zhū', e:'pig'},
+      {h:'獅子', p:'shīzi', e:'lion'}, {h:'恐龍', p:'kǒnglóng', e:'dinosaur'}, {h:'企鵝', p:'qǐ’é', e:'penguin'}
+    ];
+
+    const pinyinMap = {
+      '你':'nǐ','我':'wǒ','他':'tā','是':'shì','有':'yǒu','叫':'jiào','什麼':'shénme','誰':'shéi','幾個':'jǐ ge','人':'rén','也':'yě','很':'hěn','去':'qù','學':'xué','中文':'Zhōngwén','吧':'ba','這':'zhè','那':'nà','家':'jiā','狗':'gǒu','貓':'māo','老師':'lǎoshī','名字':'míngzi','王小明':'Wáng Xiǎomíng','學生':'xuéshēng','我的':'wǒ de','朋友':'péngyǒu','那個人':'nà ge rén','高興':'gāoxìng','認識':'rènshi','嗎':'ma','你們班':'nǐmen bān','我們班':'wǒmen bān','五個':'wǔ ge','我們':'wǒmen','一起':'yìqǐ','學校':'xuéxiào','要':'yào','水':'shuǐ','不要':'bú yào','這個':'zhè ge','幾隻':'jǐ zhī','吃飯':'chīfàn','你家':'nǐ jiā','我家':'wǒ jiā','四個':'sì ge','爸爸':'bàba','媽媽':'māma','還有':'hái yǒu','哥哥':'gēge','幾':'jǐ','歲':'suì','喜歡':'xǐhuān','廚房裡':'chúfáng lǐ','辦公室裡':'bàngōngshì lǐ'
+    };
+
+    const sentences = [
+      {en:'What is your name?', hanzi:'你叫什麼名字？', pinyin:'Nǐ jiào shénme míngzi?', answer:[['你','nǐ'],['叫','jiào'],['什麼','shénme'],['名字','míngzi']]},
+      {en:'My name is Wang Xiaoming.', hanzi:'我叫王小明。', pinyin:'Wǒ jiào Wáng Xiǎomíng.', answer:[['我','wǒ'],['叫','jiào'],['王小明','Wáng Xiǎomíng']]},
+      {en:'I am also a student.', hanzi:'我也是學生。', pinyin:'Wǒ yě shì xuéshēng.', answer:[['我','wǒ'],['也','yě'],['是','shì'],['學生','xuéshēng']]},
+      {en:'This is my friend.', hanzi:'這是我的朋友。', pinyin:'Zhè shì wǒ de péngyǒu.', answer:[['這','zhè'],['是','shì'],['我的','wǒ de'],['朋友','péngyǒu']]},
+      {en:'Who is that person?', hanzi:'那個人是誰？', pinyin:'Nà ge rén shì shéi?', answer:[['那個人','nà ge rén'],['是','shì'],['誰','shéi']]},
+      {en:'I am very happy to meet you.', hanzi:'我很高興認識你。', pinyin:'Wǒ hěn gāoxìng rènshi nǐ.', answer:[['我','wǒ'],['很','hěn'],['高興','gāoxìng'],['認識','rènshi'],['你','nǐ']]},
+      {en:'Do you study Chinese?', hanzi:'你學中文嗎？', pinyin:'Nǐ xué Zhōngwén ma?', answer:[['你','nǐ'],['學','xué'],['中文','Zhōngwén'],['嗎','ma']]},
+      {en:'I also study Chinese.', hanzi:'我也學中文。', pinyin:'Wǒ yě xué Zhōngwén.', answer:[['我','wǒ'],['也','yě'],['學','xué'],['中文','Zhōngwén']]},
+      {en:'How many people are in your class?', hanzi:'你們班有幾個人？', pinyin:'Nǐmen bān yǒu jǐ ge rén?', answer:[['你們班','nǐmen bān'],['有','yǒu'],['幾個','jǐ ge'],['人','rén']]},
+      {en:'Our class has five people.', hanzi:'我們班有五個人。', pinyin:'Wǒmen bān yǒu wǔ ge rén.', answer:[['我們班','wǒmen bān'],['有','yǒu'],['五個','wǔ ge'],['人','rén']]},
+      {en:'Let’s go to school together.', hanzi:'我們一起去學校吧。', pinyin:'Wǒmen yìqǐ qù xuéxiào ba.', answer:[['我們','wǒmen'],['一起','yìqǐ'],['去','qù'],['學校','xuéxiào'],['吧','ba']]},
+      {en:'I want water.', hanzi:'我要水。', pinyin:'Wǒ yào shuǐ.', answer:[['我','wǒ'],['要','yào'],['水','shuǐ']]},
+      {en:'I do not want this.', hanzi:'我不要這個。', pinyin:'Wǒ bú yào zhè ge.', answer:[['我','wǒ'],['不要','bú yào'],['這個','zhè ge']]},
+      {en:'How many dogs do you have?', hanzi:'你有幾隻狗？', pinyin:'Nǐ yǒu jǐ zhī gǒu?', answer:[['你','nǐ'],['有','yǒu'],['幾隻','jǐ zhī'],['狗','gǒu']]},
+      {en:'Let’s eat together.', hanzi:'我們一起吃飯吧。', pinyin:'Wǒmen yìqǐ chīfàn ba.', answer:[['我們','wǒmen'],['一起','yìqǐ'],['吃飯','chīfàn'],['吧','ba']]},
+      {en:'Who is in your family?', hanzi:'你家有誰？', pinyin:'Nǐ jiā yǒu shéi?', answer:[['你家','nǐ jiā'],['有','yǒu'],['誰','shéi']]},
+      {en:'My family has four people.', hanzi:'我家有四個人。', pinyin:'Wǒ jiā yǒu sì ge rén.', answer:[['我家','wǒ jiā'],['有','yǒu'],['四個','sì ge'],['人','rén']]},
+      {en:'I have dad, mom, and older brother.', hanzi:'我有爸爸、媽媽，還有哥哥。', pinyin:'Wǒ yǒu bàba, māma, hái yǒu gēge.', answer:[['我','wǒ'],['有','yǒu'],['爸爸','bàba'],['媽媽','māma'],['還有','hái yǒu'],['哥哥','gēge']]},
+      {en:'How old are you?', hanzi:'你幾歲？', pinyin:'Nǐ jǐ suì?', answer:[['你','nǐ'],['幾','jǐ'],['歲','suì']]},
+      {en:'I really like cats.', hanzi:'我很喜歡貓。', pinyin:'Wǒ hěn xǐhuān māo.', answer:[['我','wǒ'],['很','hěn'],['喜歡','xǐhuān'],['貓','māo']]},
+      {en:'There is someone in the kitchen.', hanzi:'廚房裡有人。', pinyin:'Chúfáng lǐ yǒu rén.', answer:[['廚房裡','chúfáng lǐ'],['有','yǒu'],['人','rén']]},
+      {en:'Who is in the office?', hanzi:'辦公室裡有誰？', pinyin:'Bàngōngshì lǐ yǒu shéi?', answer:[['辦公室裡','bàngōngshì lǐ'],['有','yǒu'],['誰','shéi']]}
+    ];
+
+    let vocabDeck = [];
+    let sentenceDeck = [];
+    let mode = 'vocab';
+    let index = 0;
+    let correctCount = 0;
+    let totalQuestions = 0;
+    let locked = false;
+    let currentSentence = null;
+
+    const $ = id => document.getElementById(id);
+    const shuffle = arr => [...arr].sort(() => Math.random() - 0.5);
+
+    function startGame(){
+      vocabDeck = shuffle(vocab);
+      sentenceDeck = shuffle(sentences);
+      totalQuestions = vocabDeck.length + sentenceDeck.length;
+      correctCount = 0;
+      mode = 'vocab';
+      index = 0;
+      showScreen('gameScreen');
+      renderQuestion();
+    }
+
+    function showScreen(id){
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      $(id).classList.add('active');
+    }
+
+    function score(){ return Math.round((correctCount / totalQuestions) * 100); }
+
+    function updateTopbar(){
+      const qNumber = mode === 'vocab' ? index + 1 : vocabDeck.length + index + 1;
+      $('progressText').textContent = `${Math.min(qNumber, totalQuestions)}/${totalQuestions}`;
+      $('scoreText').textContent = score();
+      $('stagePill').textContent = mode === 'vocab' ? 'Stage 1: Vocabulary' : 'Stage 2: Sentence Blocks';
+    }
+
+    function renderQuestion(){
+      locked = false;
+      $('feedback').textContent = '';
+      $('feedback').className = 'feedback';
+      $('nextBtn').style.display = 'none';
+      updateTopbar();
+      if(mode === 'vocab') renderVocab();
+      else renderSentence();
+    }
+
+    function renderVocab(){
+      $('vocabMode').style.display = 'block';
+      $('sentenceMode').style.display = 'none';
+      const item = vocabDeck[index];
+      $('hanziText').textContent = item.h;
+      $('pinyinText').textContent = item.p;
+      const distractors = shuffle(vocab.filter(v => v.e !== item.e)).slice(0,3).map(v => v.e);
+      const choices = shuffle([item.e, ...distractors]);
+      $('optionsBox').innerHTML = '';
+      choices.forEach((choice, i) => {
+        const btn = document.createElement('button');
+        btn.className = 'option';
+        btn.textContent = `${String.fromCharCode(65+i)}. ${choice}`;
+        btn.onclick = () => chooseVocab(btn, choice, item.e);
+        $('optionsBox').appendChild(btn);
+      });
+    }
+
+    function chooseVocab(btn, choice, answer){
+      if(locked) return;
+      locked = true;
+      document.querySelectorAll('.option').forEach(b => b.disabled = true);
+      if(choice === answer){
+        btn.classList.add('correct');
+        correctCount++;
+        $('feedback').textContent = 'Correct! Nice work!';
+        $('feedback').classList.add('good');
+      } else {
+        btn.classList.add('wrong');
+        document.querySelectorAll('.option').forEach(b => {
+          if(b.textContent.includes(answer)) b.classList.add('correct');
+        });
+        $('feedback').textContent = `Not quite. Correct answer: ${answer}`;
+        $('feedback').classList.add('bad');
+      }
+      updateTopbar();
+      $('nextBtn').style.display = 'inline-block';
+    }
+
+    function renderSentence(){
+      $('vocabMode').style.display = 'none';
+      $('sentenceMode').style.display = 'block';
+      currentSentence = sentenceDeck[index];
+      $('sentencePromptEnglish').textContent = currentSentence.en;
+      $('dropZone').innerHTML = '';
+      $('wordBank').innerHTML = '';
+      $('dropZone').className = 'drop-zone';
+      $('answerLine').style.display = 'none';
+      $('answerLine').innerHTML = '';
+      const extraPool = [
+        ['你','nǐ'],['我','wǒ'],['他','tā'],['是','shì'],['有','yǒu'],['叫','jiào'],['什麼','shénme'],['誰','shéi'],['幾個','jǐ ge'],['人','rén'],['也','yě'],['很','hěn'],['去','qù'],['學','xué'],['中文','Zhōngwén'],['吧','ba'],['這','zhè'],['那','nà'],['家','jiā'],['狗','gǒu'],['貓','māo'],['老師','lǎoshī']
+      ];
+      const answerWords = currentSentence.answer.map(x => Array.isArray(x) ? x[0] : x);
+      const extras = shuffle(extraPool.filter(w => !answerWords.includes(w[0]))).slice(0, Math.min(3, currentSentence.answer.length));
+      shuffle([...currentSentence.answer, ...extras]).forEach(word => $('wordBank').appendChild(makeTile(word)));
+    }
+
+    function makeTile(word){
+      const hanzi = Array.isArray(word) ? word[0] : word;
+      const pinyin = Array.isArray(word) ? word[1] : (pinyinMap[word] || '');
+      const tile = document.createElement('div');
+      tile.className = 'tile';
+      tile.dataset.word = hanzi;
+      tile.dataset.pinyin = pinyin;
+      tile.innerHTML = `<div class="tile-hanzi">${hanzi}</div><div class="tile-pinyin">${pinyin}</div>`;
+      tile.addEventListener('pointerdown', startDrag);
+      tile.addEventListener('click', () => {
+        if(tile.classList.contains('dragging')) return;
+        const parent = tile.parentElement;
+        if(parent.id === 'wordBank') $('dropZone').appendChild(tile);
+        else $('wordBank').appendChild(tile);
+      });
+      return tile;
+    }
+
+    let dragTile = null;
+    let placeholder = null;
+    let offsetX = 0;
+    let offsetY = 0;
+
+    function startDrag(e){
+      if(locked) return;
+      dragTile = e.currentTarget;
+      const rect = dragTile.getBoundingClientRect();
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
+      placeholder = document.createElement('div');
+      placeholder.className = 'tile placeholder';
+      placeholder.innerHTML = dragTile.innerHTML;
+      dragTile.parentElement.insertBefore(placeholder, dragTile);
+      document.body.appendChild(dragTile);
+      dragTile.classList.add('dragging');
+      moveDrag(e);
+      dragTile.setPointerCapture(e.pointerId);
+      dragTile.addEventListener('pointermove', moveDrag);
+      dragTile.addEventListener('pointerup', endDrag, {once:true});
+      dragTile.addEventListener('pointercancel', endDrag, {once:true});
+    }
+
+    function moveDrag(e){
+      if(!dragTile) return;
+      dragTile.style.left = `${e.clientX - offsetX}px`;
+      dragTile.style.top = `${e.clientY - offsetY}px`;
+    }
+
+    function endDrag(e){
+      if(!dragTile) return;
+      dragTile.classList.remove('dragging');
+      dragTile.style.left = '';
+      dragTile.style.top = '';
+      const under = document.elementFromPoint(e.clientX, e.clientY);
+      const zone = under?.closest?.('#dropZone, #wordBank');
+      if(zone) {
+        const tileUnder = under.closest?.('.tile:not(.dragging):not(.placeholder)');
+        if(tileUnder && tileUnder.parentElement === zone) zone.insertBefore(dragTile, tileUnder);
+        else zone.appendChild(dragTile);
+      } else {
+        placeholder.parentElement.insertBefore(dragTile, placeholder);
+      }
+      placeholder.remove();
+      dragTile.removeEventListener('pointermove', moveDrag);
+      dragTile = null;
+      placeholder = null;
+    }
+
+    function checkSentence(){
+      if(locked) return;
+      const chosen = [...$('dropZone').querySelectorAll('.tile')].map(t => t.dataset.word);
+      const ans = currentSentence.answer.map(x => x[0]);
+      const isCorrect = chosen.length === ans.length && chosen.every((w, i) => w === ans[i]);
+      locked = true;
+      if(isCorrect){
+        correctCount++;
+        $('dropZone').classList.add('correct');
+        $('feedback').textContent = 'Correct! Great sentence!';
+        $('feedback').classList.add('good');
+      } else {
+        $('dropZone').classList.add('wrong');
+        $('answerLine').style.display = 'block';
+        $('answerLine').innerHTML = `<div class="answer-hanzi">${currentSentence.hanzi}</div><div class="answer-pinyin">${currentSentence.pinyin}</div>`;
+        $('feedback').textContent = 'Not quite. Check the green answer box.';
+        $('feedback').classList.add('bad');
+      }
+      updateTopbar();
+      $('nextBtn').style.display = 'inline-block';
+    }
+
+    function clearSentence(){
+      if(locked) return;
+      [...$('dropZone').querySelectorAll('.tile')].forEach(t => $('wordBank').appendChild(t));
+    }
+
+    function nextQuestion(){
+      if(mode === 'vocab'){
+        index++;
+        if(index >= vocabDeck.length){ mode = 'sentence'; index = 0; }
+      } else {
+        index++;
+        if(index >= sentenceDeck.length){ return endGame(); }
+      }
+      renderQuestion();
+    }
+
+    function endGame(){
+      const final = score();
+      showScreen('endScreen');
+      $('finalMessage').innerHTML = `Final Score: <b>${final}/100</b><br><br>` +
+        (final > 90 ? 'You are insanely awesome! You absolutely crushed it!' :
+         final >= 70 ? 'Great job! Keep practicing and you will crush it next time.' :
+         'Good effort! Review the cards and try again.');
+    }
+
+    $('startBtn').onclick = startGame;
+    $('restartBtn').onclick = startGame;
+    $('nextBtn').onclick = nextQuestion;
+    $('checkSentenceBtn').onclick = checkSentence;
+    $('clearSentenceBtn').onclick = clearSentence;
+  </script>
+</body>
+</html>
